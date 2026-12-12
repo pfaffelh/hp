@@ -17,12 +17,12 @@ OUTDIR = REPO / "templates"
 TEMPLATE = OUTDIR / "_simple.html"
 OUTPATTERN = "publications_content_{stem}.html"
 
-# Listen, die in zwei Blöcke mit Überschrift geteilt werden (Preprints /
-# akzeptierte Arbeiten) und innerhalb eines Jahres nach dem optionalen
-# BibTeX-Feld `month` absteigend sortiert sind. Schlüssel ist der Name der
-# .bib-Datei ohne Endung; alle anderen Listen bleiben unverändert.
+# Listen, die in Blöcke mit Überschrift geteilt werden (Preprints /
+# akzeptierte Arbeiten / Dissertation) und innerhalb eines Jahres nach dem
+# optionalen BibTeX-Feld `month` absteigend sortiert sind. Schlüssel ist der
+# Name der .bib-Datei ohne Endung; alle anderen Listen bleiben unverändert.
 GROUPED = {
-    "heinzel": ("Preprints", "Accepted"),
+    "heinzel": ("Preprints", "Accepted", "PhD thesis"),
 }
 
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun",
@@ -63,6 +63,10 @@ def is_preprint(entry):
     return entry["journal"].strip().lower() == "submitted"
 
 
+def is_thesis(entry):
+    return entry["type"] == "phdthesis"
+
+
 def get_bibdata(bib_data, by_month=False):
     data = []
     for key, entry in bib_data.entries.items():
@@ -72,6 +76,7 @@ def get_bibdata(bib_data, by_month=False):
             "author":  format_authors(entry.persons.get("author", [])),
             "title":   decode_latex(entry.fields.get("title", "Kein Titel")),
             "journal": entry.fields.get("journal", ""),
+            "school":  decode_latex(entry.fields.get("school", "")),
             "volume":  entry.fields.get("volume", ""),
             "number":  entry.fields.get("number", ""),
             "pages":   entry.fields.get("pages", ""),
@@ -100,7 +105,9 @@ def render(bibfile, outfile, template):
     if headings:
         sections = [
             (headings[0], [e for e in entries if is_preprint(e)]),
-            (headings[1], [e for e in entries if not is_preprint(e)]),
+            (headings[1], [e for e in entries
+                           if not is_preprint(e) and not is_thesis(e)]),
+            (headings[2], [e for e in entries if is_thesis(e)]),
         ]
         sections = [(h, es) for h, es in sections if es]
     else:
