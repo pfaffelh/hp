@@ -17,6 +17,17 @@ OUTDIR = REPO / "templates"
 TEMPLATE = OUTDIR / "_simple.html"
 OUTPATTERN = "publications_content_{stem}.html"
 
+# Listen, die in zwei Blöcke mit Überschrift geteilt werden (Preprints /
+# akzeptierte Arbeiten) und innerhalb eines Jahres nach dem optionalen
+# BibTeX-Feld `month` absteigend sortiert sind. Schlüssel ist der Name der
+# .bib-Datei ohne Endung; alle anderen Listen bleiben unverändert.
+GROUPED = {
+    "heinzel": ("Preprints", "Accepted"),
+}
+
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun",
+          "jul", "aug", "sep", "oct", "nov", "dec"]
+
 
 def decode_latex(text):
     try:
@@ -40,7 +51,19 @@ def format_authors(persons):
     return decode_latex(", ".join(authors))
 
 
-def get_bibdata(bib_data):
+def parse_month(text):
+    """Monat als Zahl 1-12; 0, wenn das Feld fehlt oder unlesbar ist."""
+    text = text.strip().lower()
+    if text.isdigit():
+        return int(text) if 1 <= int(text) <= 12 else 0
+    return MONTHS.index(text[:3]) + 1 if text[:3] in MONTHS else 0
+
+
+def is_preprint(entry):
+    return entry["journal"].strip().lower() == "submitted"
+
+
+def get_bibdata(bib_data, by_month=False):
     data = []
     for key, entry in bib_data.entries.items():
         data.append({
@@ -53,14 +76,16 @@ def get_bibdata(bib_data):
             "number":  entry.fields.get("number", ""),
             "pages":   entry.fields.get("pages", ""),
             "year":    entry.fields.get("year", ""),
+            "month":   parse_month(entry.fields.get("month", "")),
             "note":    entry.fields.get("note", ""),
             "url":     entry.fields.get("journal_url", ""),
         })
     return sorted(
         data,
         key=lambda x: (
-            0 if x["journal"].strip().lower() == "submitted" else 1,
+            0 if is_preprint(x) else 1,
             -int(x["year"]),
+            -x["month"] if by_month else 0,
             x["author"],
         ),
     )
@@ -70,9 +95,18 @@ def render(bibfile, outfile, template):
     parser = bibtex.Parser()
     with open(bibfile, "r", encoding="utf-8") as f:
         bib_data = parser.parse_string(f.read())
-    entries = get_bibdata(bib_data)
+    headings = GROUPED.get(bibfile.stem)
+    entries = get_bibdata(bib_data, by_month=headings is not None)
+    if headings:
+        sections = [
+            (headings[0], [e for e in entries if is_preprint(e)]),
+            (headings[1], [e for e in entries if not is_preprint(e)]),
+        ]
+        sections = [(h, es) for h, es in sections if es]
+    else:
+        sections = [(None, entries)]
     with open(outfile, "w", encoding="utf-8") as f:
-        f.write(template.render({"entries": entries}))
+        f.write(template.render({"sections": sections}))
     print(f"Generated {outfile.relative_to(REPO)} with {len(entries)} entries.")
 
 
