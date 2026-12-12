@@ -13,7 +13,11 @@
     {%- elif entry['pages'] %}
     <span>{{ entry['pages'] }},</span>
     {%- endif %}
+    {%- if entry['type'] == 'phdthesis' %}
+    <span class="date">PhD thesis{% if entry['school'] %}, {{ entry['school'] }}{% endif %}.</span>
+    {%- else %}
     <span class="date">{{ entry['journal'] }}.</span>
+    {%- endif %}
     <span class="date">{{ entry['year'] }}.</span>
   </li>
   {% endfor %}
